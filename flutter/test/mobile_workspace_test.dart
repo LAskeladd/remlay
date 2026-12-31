@@ -48,6 +48,41 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  testWidgets('MobileNavBar supports dragging across tabs to select',
+      (tester) async {
+    var selected = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (context, setState) => Scaffold(
+          bottomNavigationBar: MobileNavBar(
+            currentIndex: selected,
+            onTap: (index) => setState(() => selected = index),
+            items: const [
+              MobileNavBarItem(
+                label: 'Connection',
+                icon: Icon(Icons.connected_tv_rounded),
+              ),
+              MobileNavBarItem(
+                label: 'Share',
+                icon: Icon(Icons.mobile_screen_share_rounded),
+              ),
+              MobileNavBarItem(
+                label: 'Settings',
+                icon: Icon(Icons.settings_outlined),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+
+    final start = tester.getCenter(find.text('Connection'));
+    final end = tester.getCenter(find.text('Settings'));
+    await tester.dragFrom(start, end - start);
+    await tester.pumpAndSettle();
+    expect(selected, 2);
+  });
+
   testWidgets('MobileSurfaceCard adapts to light and dark HomeColors',
       (tester) async {
     for (final brightness in [Brightness.light, Brightness.dark]) {

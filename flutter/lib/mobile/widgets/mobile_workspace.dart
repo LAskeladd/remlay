@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hbb/desktop/widgets/home_colors.dart';
 import 'package:flutter_hbb/desktop/widgets/workspace.dart';
 
@@ -45,26 +46,43 @@ class _MobileNavBarState extends State<MobileNavBar>
     vsync: this,
     value: widget.currentIndex.toDouble(),
   );
+  bool _dragging = false;
+  int _dragHoverIndex = -1;
+  double _dragDelta = 0.0;
+
+  void _animateTo(int targetIndex, {double velocity = 0.0}) {
+    final target = targetIndex.toDouble();
+    if (targetIndex < 0 || MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = target;
+      return;
+    }
+    _controller.animateWith(
+      SpringSimulation(
+        _spring,
+        _controller.value,
+        target,
+        velocity,
+        tolerance: _tolerance,
+      ),
+    );
+  }
+
+  double _dxToPosition(double dx, double slotW, int count) {
+    final maxPos = (count - 1).toDouble();
+    final raw = (dx / slotW) - 0.5;
+    if (raw < 0.0) return (raw * 0.25).clamp(-0.12, 0.0);
+    if (raw > maxPos) return maxPos + ((raw - maxPos) * 0.25).clamp(0.0, 0.12);
+    return raw;
+  }
 
   @override
   void didUpdateWidget(MobileNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.currentIndex != oldWidget.currentIndex) {
-      final target = widget.currentIndex.toDouble();
-      if (widget.currentIndex < 0 ||
-          oldWidget.currentIndex < 0 ||
-          MediaQuery.disableAnimationsOf(context)) {
-        _controller.value = target;
+    if (!_dragging && widget.currentIndex != oldWidget.currentIndex) {
+      if (widget.currentIndex < 0 || oldWidget.currentIndex < 0) {
+        _controller.value = widget.currentIndex.toDouble();
       } else {
-        _controller.animateWith(
-          SpringSimulation(
-            _spring,
-            _controller.value,
-            target,
-            _controller.velocity,
-            tolerance: _tolerance,
-          ),
-        );
+        _animateTo(widget.currentIndex, velocity: _controller.velocity);
       }
     }
   }
@@ -109,94 +127,157 @@ class _MobileNavBarState extends State<MobileNavBar>
                   ),
                 ),
               );
-              return Stack(
-                children: [
-                  if (valid)
-                    Positioned(
-                      top: 0,
-                      bottom: 0,
-                      left: 0,
-                      width: slotW,
-                      child: IgnorePointer(
-                        child: AnimatedBuilder(
-                          animation: _controller,
-                          builder: (context, child) {
-                            final dx = _controller.value * slotW;
-                            final stretch = 1.0 +
-                                (_controller.velocity.abs() * 0.008)
-                                    .clamp(0.0, 0.06);
-                            final sy = 1.0 / (1.0 + (stretch - 1.0) * 0.45);
-                            final matrix = Matrix4.identity()
-                              ..translate(dx, 0.0)
-                              ..scale(stretch, sy, 1.0);
-                            return Transform(
-                              alignment: Alignment.center,
-                              transform: matrix,
-                              child: child,
-                            );
-                          },
-                          child: pill,
+              return GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: (details) {
+                  if (slotW <= 0) return;
+                  _controller.stop();
+                  final pos = _dxToPosition(details.localPosition.dx, slotW, count);
+                  final idx = pos.round().clamp(0, count - 1);
+                  setState(() {
+                    _dragging = true;
+                    _dragHoverIndex = idx;
+                    _dragDelta = 0.0;
+                  });
+                  _controller.value = pos;
+                },
+                onHorizontalDragUpdate: (details) {
+                  if (!_dragging || slotW <= 0) return;
+                  final pos = _dxToPosition(details.localPosition.dx, slotW, count);
+                  final idx = pos.round().clamp(0, count - 1);
+                  _dragDelta = details.primaryDelta ?? 0.0;
+                  _controller.value = pos;
+                  if (idx != _dragHoverIndex) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _dragHoverIndex = idx;
+                    });
+                  }
+                },
+                onHorizontalDragEnd: (details) {
+                  if (!_dragging) return;
+                  final targetIndex =
+                      _controller.value.round().clamp(0, count - 1);
+                  final velocity = slotW > 0
+                      ? ((details.primaryVelocity ?? 0.0) / slotW)
+                          .clamp(-12.0, 12.0)
+                      : 0.0;
+                  setState(() {
+                    _dragging = false;
+                    _dragHoverIndex = -1;
+                    _dragDelta = 0.0;
+                  });
+                  _animateTo(targetIndex, velocity: velocity);
+                  if (targetIndex != widget.currentIndex) {
+                    widget.onTap(targetIndex);
+                  }
+                },
+                onHorizontalDragCancel: () {
+                  if (!_dragging) return;
+                  setState(() {
+                    _dragging = false;
+                    _dragHoverIndex = -1;
+                    _dragDelta = 0.0;
+                  });
+                  _animateTo(widget.currentIndex);
+                },
+                child: Stack(
+                  children: [
+                    if (valid)
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: 0,
+                        width: slotW,
+                        child: IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, child) {
+                              final dx = _controller.value * slotW;
+                              final speed = _dragging
+                                  ? (_dragDelta.abs() * 0.45)
+                                  : _controller.velocity.abs();
+                              final stretch =
+                                  1.0 + (speed * 0.008).clamp(0.0, 0.06);
+                              final sy = _dragging
+                                  ? 0.94
+                                  : (1.0 / (1.0 + (stretch - 1.0) * 0.45));
+                              final matrix = Matrix4.identity()
+                                ..translate(dx, 0.0)
+                                ..scale(stretch, sy, 1.0);
+                              return Transform(
+                                alignment: Alignment.center,
+                                transform: matrix,
+                                child: child,
+                              );
+                            },
+                            child: pill,
+                          ),
                         ),
                       ),
-                    ),
-                  Row(
-                    children: List.generate(count, (i) {
-                      final item = widget.items[i];
-                      final selected = i == widget.currentIndex;
-                      final fg = selected ? colors.text : colors.muted;
-                      return Expanded(
-                        child: Semantics(
-                          selected: selected,
-                          button: true,
-                          label: item.label,
-                          child: PressScale(
-                            pressedScaleX: 1.03,
-                            pressedScaleY: 0.92,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
-                              splashColor: Colors.transparent,
-                              highlightColor: colors.pill,
-                              onTap: () => widget.onTap(i),
-                              child: Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    AnimatedScale(
-                                      scale: selected ? 1.08 : 1.0,
-                                      duration: duration,
-                                      curve: Curves.easeOutCubic,
-                                      child: IconTheme(
-                                        data: IconThemeData(
-                                          color: fg,
-                                          size: 20,
+                    Row(
+                      children: List.generate(count, (i) {
+                        final item = widget.items[i];
+                        final activeIndex =
+                            _dragging && _dragHoverIndex >= 0
+                                ? _dragHoverIndex
+                                : widget.currentIndex;
+                        final selected = i == activeIndex;
+                        final fg = selected ? colors.text : colors.muted;
+                        return Expanded(
+                          child: Semantics(
+                            selected: selected,
+                            button: true,
+                            label: item.label,
+                            child: PressScale(
+                              pressedScaleX: 1.03,
+                              pressedScaleY: 0.92,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(24),
+                                splashColor: Colors.transparent,
+                                highlightColor: colors.pill,
+                                onTap: () => widget.onTap(i),
+                                child: Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AnimatedScale(
+                                        scale: selected ? 1.08 : 1.0,
+                                        duration: duration,
+                                        curve: Curves.easeOutCubic,
+                                        child: IconTheme(
+                                          data: IconThemeData(
+                                            color: fg,
+                                            size: 20,
+                                          ),
+                                          child: item.icon,
                                         ),
-                                        child: item.icon,
                                       ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      item.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        height: 1.15,
-                                        fontWeight: selected
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
-                                        color: fg,
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          height: 1.15,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                          color: fg,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    }),
-                  ),
-                ],
+                        );
+                      }),
+                    ),
+                  ],
+                ),
               );
             }),
           ),
