@@ -159,11 +159,8 @@ class ChatModel with ChangeNotifier {
       chatIconOverlayEntry!.remove();
     }
     // mobile check navigationBar
-    final bar = navigationBarKey.currentWidget;
-    if (bar != null) {
-      if ((bar as BottomNavigationBar).currentIndex == 1) {
-        return;
-      }
+    if (HomePage.homeKey.currentState?.isChatPageCurrentTab == true) {
+      return;
     }
 
     final overlayState = _blockableOverlayState.state;

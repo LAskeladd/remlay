@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
+import 'package:flutter_hbb/desktop/widgets/home_colors.dart';
+import 'package:flutter_hbb/desktop/widgets/workspace.dart';
 import 'package:flutter_hbb/mobile/widgets/dialog.dart';
+import 'package:flutter_hbb/mobile/widgets/mobile_workspace.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +23,7 @@ class ServerPage extends StatefulWidget implements PageShape {
   final title = translate("Share screen");
 
   @override
-  final icon = const Icon(Icons.mobile_screen_share);
+  final icon = const Icon(Icons.mobile_screen_share_rounded);
 
   @override
   final appBarActions = (!bind.isDisableSettings() &&
@@ -233,30 +236,44 @@ class ServiceNotRunningNotification extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final serverModel = Provider.of<ServerModel>(context);
+    final colors = HomeColors.of(context);
 
     return PaddingCard(
         title: translate("Service is not running"),
-        titleIcon:
-            const Icon(Icons.warning_amber_sharp, color: Colors.redAccent),
+        titleIcon: Icon(Icons.info_outline_rounded,
+            size: 19, color: colors.warning),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(translate("android_start_service_tip"),
-                    style:
-                        const TextStyle(fontSize: 12, color: MyTheme.darkGray))
-                .marginOnly(bottom: 8),
-            ElevatedButton.icon(
-                icon: const Icon(Icons.play_arrow),
-                onPressed: () {
-                  if (gFFI.userModel.userName.value.isEmpty &&
-                      bind.mainGetLocalOption(key: "show-scam-warning") !=
-                          "N") {
-                    showScamWarning(context, serverModel);
-                  } else {
-                    serverModel.toggleService();
-                  }
-                },
-                label: Text(translate("Start service")))
+                    style: TextStyle(
+                        fontSize: 12.5, height: 1.4, color: colors.muted))
+                .marginOnly(bottom: 12),
+            PressScale(
+              pressedScaleX: 1.025,
+              pressedScaleY: 0.93,
+              child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors.accent,
+                    foregroundColor: colors.onAccent,
+                    elevation: 0,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  onPressed: () {
+                    if (gFFI.userModel.userName.value.isEmpty &&
+                        bind.mainGetLocalOption(key: "show-scam-warning") !=
+                            "N") {
+                      showScamWarning(context, serverModel);
+                    } else {
+                      serverModel.toggleService();
+                    }
+                  },
+                  label: Text(translate("Start service"),
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
+            )
           ],
         ));
   }
@@ -463,103 +480,134 @@ class ServerInfo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final serverModel = Provider.of<ServerModel>(context);
-
-    const Color colorPositive = Colors.green;
-    const Color colorNegative = Colors.red;
-    const double iconMarginRight = 15;
-    const double iconSize = 24;
-    const TextStyle textStyleHeading = TextStyle(
-        fontSize: 16.0, fontWeight: FontWeight.bold, color: Colors.grey);
-    const TextStyle textStyleValue =
-        TextStyle(fontSize: 25.0, fontWeight: FontWeight.bold);
+    final colors = HomeColors.of(context);
 
     void copyToClipboard(String value) {
       Clipboard.setData(ClipboardData(text: value));
       showToast(translate('Copied'));
     }
 
-    Widget ConnectionStateNotification() {
+    Widget actionBtn(IconData icon, String tooltip, VoidCallback onTap) {
+      return IconButton(
+        icon: Icon(icon, size: 18),
+        color: colors.muted,
+        tooltip: translate(tooltip),
+        visualDensity: VisualDensity.compact,
+        onPressed: onTap,
+      );
+    }
+
+    Widget connectionStateNotification() {
+      final Color dotColor;
+      final String label;
       if (serverModel.connectStatus == -1) {
-        return Row(children: [
-          const Icon(Icons.warning_amber_sharp,
-                  color: colorNegative, size: iconSize)
-              .marginOnly(right: iconMarginRight),
-          Expanded(child: Text(translate('not_ready_status')))
-        ]);
+        dotColor = const Color(0xFFE04F5F);
+        label = translate('not_ready_status');
       } else if (serverModel.connectStatus == 0) {
-        return Row(children: [
-          SizedBox(width: 20, height: 20, child: CircularProgressIndicator())
-              .marginOnly(left: 4, right: iconMarginRight),
-          Expanded(child: Text(translate('connecting_status')))
-        ]);
+        dotColor = const Color(0xFF8A8A8A);
+        label = translate('connecting_status');
       } else {
-        return Row(children: [
-          const Icon(Icons.check, color: colorPositive, size: iconSize)
-              .marginOnly(right: iconMarginRight),
-          Expanded(child: Text(translate('Ready')))
-        ]);
+        dotColor = colors.online;
+        label = translate('Ready');
       }
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dotColor,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 12.5, color: colors.muted),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     final showOneTime = serverModel.approveMode != 'click' &&
         serverModel.verificationMethod != kUsePermanentPassword;
     return PaddingCard(
         title: translate('Your Device'),
+        titleIcon: Icon(Icons.smartphone_rounded, size: 18, color: colors.text),
         child: Column(
-          // ID
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              const Icon(Icons.perm_identity,
-                      color: Colors.grey, size: iconSize)
-                  .marginOnly(right: iconMarginRight),
-              Text(
-                translate('ID'),
-                style: textStyleHeading,
-              )
-            ]),
+            Text(
+              translate('ID'),
+              style: TextStyle(fontSize: 12, color: colors.muted),
+            ),
+            const SizedBox(height: 2),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(
-                model.serverId.value.text,
-                style: textStyleValue,
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => copyToClipboard(model.serverId.value.text.trim()),
+                  child: Text(
+                    model.serverId.value.text,
+                    style: TextStyle(
+                      fontFamily: 'WorkSans',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                      color: colors.text,
+                    ),
+                  ),
+                ),
               ),
-              IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.copy_outlined),
-                  onPressed: () {
-                    copyToClipboard(model.serverId.value.text.trim());
-                  })
-            ]).marginOnly(left: 39, bottom: 10),
-            // Password
-            Row(children: [
-              const Icon(Icons.lock_outline, color: Colors.grey, size: iconSize)
-                  .marginOnly(right: iconMarginRight),
-              Text(
-                translate('One-time Password'),
-                style: textStyleHeading,
-              )
+              actionBtn(Icons.copy_rounded, 'Copy',
+                  () => copyToClipboard(model.serverId.value.text.trim())),
             ]),
+            const SizedBox(height: 12),
+            Text(
+              translate('One-time Password'),
+              style: TextStyle(fontSize: 12, color: colors.muted),
+            ),
+            const SizedBox(height: 2),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(
-                !showOneTime ? '-' : model.serverPasswd.value.text,
-                style: textStyleValue,
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: showOneTime
+                      ? () =>
+                          copyToClipboard(model.serverPasswd.value.text.trim())
+                      : null,
+                  child: Text(
+                    !showOneTime ? '-' : model.serverPasswd.value.text,
+                    style: TextStyle(
+                      fontFamily: 'WorkSans',
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.8,
+                      color: colors.text,
+                    ),
+                  ),
+                ),
               ),
-              !showOneTime
-                  ? SizedBox.shrink()
-                  : Row(children: [
-                      IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.refresh),
-                          onPressed: () => bind.mainUpdateTemporaryPassword()),
-                      IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(Icons.copy_outlined),
-                          onPressed: () {
-                            copyToClipboard(
-                                model.serverPasswd.value.text.trim());
-                          })
-                    ])
-            ]).marginOnly(left: 40, bottom: 15),
-            ConnectionStateNotification()
+              if (showOneTime)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  actionBtn(Icons.refresh_rounded, 'Refresh Password',
+                      () => bind.mainUpdateTemporaryPassword()),
+                  actionBtn(
+                      Icons.copy_rounded,
+                      'Copy',
+                      () =>
+                          copyToClipboard(model.serverPasswd.value.text.trim())),
+                ])
+            ]),
+            const SizedBox(height: 8),
+            Divider(height: 1, thickness: 0.6, color: colors.line),
+            const SizedBox(height: 6),
+            connectionStateNotification()
           ],
         ));
   }
@@ -591,15 +639,24 @@ class _PermissionCheckerState extends State<PermissionChecker> {
         title: translate("Permissions"),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           serverModel.mediaOk && !hideStopService
-              ? ElevatedButton.icon(
-                      style: ButtonStyle(
-                          backgroundColor:
-                              MaterialStateProperty.all(Colors.red)),
-                      icon: const Icon(Icons.stop),
+              ? PressScale(
+                  pressedScaleX: 1.025,
+                  pressedScaleY: 0.93,
+                  child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD94A56),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                      ),
+                      icon: const Icon(Icons.stop_rounded, size: 18),
                       onPressed: serverModel.toggleService,
-                      label: Text(translate("Stop service")))
-                  .marginOnly(bottom: 8)
-              : SizedBox.shrink(),
+                      label: Text(translate("Stop service"),
+                          style: const TextStyle(fontWeight: FontWeight.w600))),
+                ).marginOnly(bottom: 10)
+              : const SizedBox.shrink(),
           if (!hideStopService || !serverModel.mediaOk)
             PermissionRow(
                 translate("Screen Capture"),
@@ -694,11 +751,7 @@ class ConnectionManager extends StatelessWidget {
                                   onPressed: () {
                                     gFFI.chatModel.changeCurrentKey(
                                         MessageKey(client.peerId, client.id));
-                                    final bar = navigationBarKey.currentWidget;
-                                    if (bar != null) {
-                                      bar as BottomNavigationBar;
-                                      bar.onTap!(1);
-                                    }
+                                    HomePage.homeKey.currentState?.selectTab(1);
                                   },
                                   icon: unreadTopRightBuilder(
                                       client.unreadChatMessageCount)))
@@ -720,28 +773,49 @@ class ConnectionManager extends StatelessWidget {
   }
 
   Widget _buildDisconnectButton(Client client) {
-    final disconnectButton = ElevatedButton.icon(
-      style: ButtonStyle(backgroundColor: MaterialStatePropertyAll(Colors.red)),
-      icon: const Icon(Icons.close),
-      onPressed: () {
-        bind.cmCloseConnection(connId: client.id);
-        gFFI.invokeMethod("cancel_notification", client.id);
-      },
-      label: Text(translate("Disconnect")),
+    final disconnectButton = PressScale(
+      pressedScaleX: 1.025,
+      pressedScaleY: 0.93,
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFFD94A56),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        ),
+        icon: const Icon(Icons.close_rounded, size: 18),
+        onPressed: () {
+          bind.cmCloseConnection(connId: client.id);
+          gFFI.invokeMethod("cancel_notification", client.id);
+        },
+        label: Text(translate("Disconnect"),
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
     );
     final buttons = [disconnectButton];
     if (client.inVoiceCall) {
       buttons.insert(
         0,
-        ElevatedButton.icon(
-          style: ButtonStyle(
-              backgroundColor: MaterialStatePropertyAll(Colors.red)),
-          icon: const Icon(Icons.phone),
-          label: Text(translate("Stop")),
-          onPressed: () {
-            bind.cmCloseVoiceCall(id: client.id);
-            gFFI.invokeMethod("cancel_notification", client.id);
-          },
+        PressScale(
+          pressedScaleX: 1.025,
+          pressedScaleY: 0.93,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD94A56),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+            icon: const Icon(Icons.phone_disabled_rounded, size: 18),
+            label: Text(translate("Stop"),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            onPressed: () {
+              bind.cmCloseVoiceCall(id: client.id);
+              gFFI.invokeMethod("cancel_notification", client.id);
+            },
+          ),
         ),
       );
     }
@@ -811,40 +885,33 @@ class PaddingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = HomeColors.of(context);
     final children = [child];
     if (title != null) {
       children.insert(
           0,
           Padding(
-              padding: const EdgeInsets.fromLTRB(0, 5, 0, 8),
+              padding: const EdgeInsets.only(bottom: 12),
               child: Row(
                 children: [
-                  titleIcon?.marginOnly(right: 10) ?? const SizedBox.shrink(),
+                  titleIcon?.marginOnly(right: 8) ?? const SizedBox.shrink(),
                   Expanded(
                     child: Text(title!,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.merge(TextStyle(fontWeight: FontWeight.bold))),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: colors.text,
+                        )),
                   )
                 ],
               )));
     }
-    return SizedBox(
-        width: double.maxFinite,
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          margin: const EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 0),
-          child: Padding(
-            padding:
-                const EdgeInsets.symmetric(vertical: 15.0, horizontal: 20.0),
-            child: Column(
-              children: children,
-            ),
-          ),
-        ));
+    return MobileSurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
   }
 }
 

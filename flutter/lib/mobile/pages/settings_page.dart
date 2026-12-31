@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+import 'package:flutter_hbb/desktop/widgets/home_colors.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:settings_ui/settings_ui.dart';
@@ -29,7 +30,7 @@ class SettingsPage extends StatefulWidget implements PageShape {
   final title = translate("Settings");
 
   @override
-  final icon = Icon(Icons.settings);
+  final icon = const Icon(Icons.settings_outlined);
 
   @override
   final appBarActions = bind.isDisableSettings() ? [] : [ScanButton()];
@@ -717,7 +718,20 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final disabledSettings = bind.isDisableSettings();
     final hideSecuritySettings =
         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) == 'Y';
+    final colors = HomeColors.of(context);
+    final settingsTheme = SettingsThemeData(
+      settingsListBackground: colors.canvas,
+      settingsSectionBackground: colors.card,
+      dividerColor: colors.line,
+      titleTextColor: colors.muted,
+      settingsTileTextColor: colors.text,
+      tileDescriptionTextColor: colors.muted,
+      leadingIconsColor: colors.muted,
+      trailingTextColor: colors.muted,
+    );
     final settings = SettingsList(
+      lightTheme: settingsTheme,
+      darkTheme: settingsTheme,
       sections: [
         customClientSection,
         if (!bind.isDisableAccount())
@@ -1251,15 +1265,39 @@ class __DisplayPageState extends State<_DisplayPage> {
       if (h265) _RadioEntry('H265', 'h265')
     ];
     RxBool showCustomImageQuality = false.obs;
+    final colors = HomeColors.of(context);
+    final settingsTheme = SettingsThemeData(
+      settingsListBackground: colors.canvas,
+      settingsSectionBackground: colors.card,
+      dividerColor: colors.line,
+      titleTextColor: colors.muted,
+      settingsTileTextColor: colors.text,
+      tileDescriptionTextColor: colors.muted,
+      leadingIconsColor: colors.muted,
+      trailingTextColor: colors.muted,
+    );
     return Scaffold(
+      backgroundColor: colors.canvas,
       appBar: AppBar(
+        backgroundColor: colors.canvas,
+        foregroundColor: colors.text,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
             onPressed: () => Navigator.pop(context),
-            icon: Icon(Icons.arrow_back_ios)),
-        title: Text(translate('Display Settings')),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18)),
+        title: Text(translate('Display Settings'),
+            style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: colors.text)),
         centerTitle: true,
       ),
-      body: SettingsList(sections: [
+      body: SettingsList(
+          lightTheme: settingsTheme,
+          darkTheme: settingsTheme,
+          sections: [
         SettingsSection(
           tiles: [
             _getPopupDialogRadioEntry(
@@ -1358,13 +1396,24 @@ class __ManageTrustedDevicesState extends State<_ManageTrustedDevices> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = HomeColors.of(context);
     return Scaffold(
+      backgroundColor: colors.canvas,
       appBar: AppBar(
-        title: Text(translate('Manage trusted devices')),
+        backgroundColor: colors.canvas,
+        foregroundColor: colors.text,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(translate('Manage trusted devices'),
+            style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: colors.text)),
         centerTitle: true,
         actions: [
           Obx(() => IconButton(
-              icon: Icon(Icons.delete, color: Colors.white),
+              icon: Icon(Icons.delete_outline_rounded, color: colors.text),
               onPressed: selectedDevices.isEmpty
                   ? null
                   : () {

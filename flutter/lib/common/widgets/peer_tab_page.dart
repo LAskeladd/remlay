@@ -164,10 +164,10 @@ class _PeerTabPageState extends State<PeerTabPage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Obx(() => SizedBox(
-              height: 32,
+              height: 36,
               child: Container(
                 padding: stateGlobal.isPortrait.isTrue
-                    ? EdgeInsets.symmetric(horizontal: 2)
+                    ? const EdgeInsets.symmetric(horizontal: 2)
                     : null,
                 child: selectionWrap(Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -219,19 +219,12 @@ class _PeerTabPageState extends State<PeerTabPage>
               child: _navigationItem(model.tabTooltip(t), t, selected, onTap),
             );
           }
-          final color = selected
-              ? MyTheme.tabbar(context).selectedTextColor
-              : MyTheme.tabbar(context).unSelectedTextColor
-            ?..withOpacity(0.5);
+          final colors = HomeColors.of(context);
+          final fg = selected ? colors.text : colors.muted;
           final hover = false.obs;
-          final deco = BoxDecoration(
-              border: Border(
-            bottom: BorderSide(width: 2, color: color!.withOpacity(0.3)),
-          ));
-          final decoBorder = BoxDecoration(
-              border: Border(
-            bottom: BorderSide(width: 2, color: color),
-          ));
+          final duration = MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160);
           return ReorderableDragStartListener(
               key: ValueKey(t),
               index: counter,
@@ -239,29 +232,52 @@ class _PeerTabPageState extends State<PeerTabPage>
                     preferBelow: false,
                     message: model.tabTooltip(t),
                     onTriggered: isMobile ? mobileShowTabVisibilityMenu : null,
-                    child: InkWell(
-                      child: Container(
-                        decoration: (hover.value
-                            ? (selected ? decoBorder : deco)
-                            : (selected ? decoBorder : null)),
-                        alignment: Alignment.center,
-                        child: (isDesktop || isWebDesktop)
-                            ? Text(
-                                model.tabTooltip(t),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: selected
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                  color: color,
+                    child: PressScale(
+                      enabled: onTap != null,
+                      pressedScaleX: 1.03,
+                      pressedScaleY: 0.92,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        splashColor: Colors.transparent,
+                        highlightColor: colors.pill,
+                        child: AnimatedContainer(
+                          duration: duration,
+                          curve: Curves.easeOutCubic,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            color: selected
+                                ? colors.selection
+                                : (hover.value
+                                    ? colors.pill
+                                    : Colors.transparent),
+                          ),
+                          alignment: Alignment.center,
+                          padding: EdgeInsets.symmetric(
+                              horizontal: (isDesktop || isWebDesktop) ? 10 : 10),
+                          margin: const EdgeInsets.symmetric(
+                              horizontal: 2, vertical: 2),
+                          child: (isDesktop || isWebDesktop)
+                              ? Text(
+                                  model.tabTooltip(t),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: fg,
+                                  ),
+                                )
+                              : AnimatedScale(
+                                  scale: selected ? 1.08 : 1.0,
+                                  duration: duration,
+                                  curve: Curves.easeOutCubic,
+                                  child: Icon(model.tabIcon(t),
+                                      size: 18, color: fg),
                                 ),
-                              ).paddingSymmetric(horizontal: 2)
-                            : Icon(model.tabIcon(t), color: color)
-                                .paddingSymmetric(horizontal: 4),
-                      ).paddingSymmetric(
-                          horizontal: (isDesktop || isWebDesktop) ? 8 : 4),
-                      onTap: onTap,
-                      onHover: (value) => hover.value = value,
+                        ),
+                        onTap: onTap,
+                        onHover: (value) => hover.value = value,
+                      ),
                     ),
                   )));
         }).toList());
@@ -328,8 +344,12 @@ class _PeerTabPageState extends State<PeerTabPage>
       );
     }
     return Expanded(
-        child: child.marginSymmetric(
-            vertical: (isDesktop || isWebDesktop) ? 12.0 : 6.0));
+        child: WorkspaceTransition(
+      selection: model.currentTab,
+      order: model.visibleEnabledOrderedIndexs.indexOf(model.currentTab),
+      offset: 12,
+      child: child,
+    ).marginSymmetric(vertical: (isDesktop || isWebDesktop) ? 12.0 : 8.0));
   }
 
   Widget _createRefresh(
