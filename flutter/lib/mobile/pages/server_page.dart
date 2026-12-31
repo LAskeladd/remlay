@@ -12,6 +12,7 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../common.dart';
+import '../../common/widgets/chat_page.dart';
 import '../../common/widgets/dialog.dart';
 import '../../consts.dart';
 import '../../models/platform_model.dart';
@@ -751,7 +752,37 @@ class ConnectionManager extends StatelessWidget {
                                   onPressed: () {
                                     gFFI.chatModel.changeCurrentKey(
                                         MessageKey(client.peerId, client.id));
-                                    HomePage.homeKey.currentState?.selectTab(1);
+                                    gFFI.chatModel
+                                        .mobileClearClientUnread(client.id);
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) {
+                                          final colors = HomeColors.of(context);
+                                          return Scaffold(
+                                            backgroundColor: colors.canvas,
+                                            appBar: AppBar(
+                                              backgroundColor: colors.canvas,
+                                              foregroundColor: colors.text,
+                                              surfaceTintColor:
+                                                  Colors.transparent,
+                                              elevation: 0,
+                                              scrolledUnderElevation: 0,
+                                              title: Text(
+                                                '${client.name}  ${client.peerId}',
+                                                style: TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colors.text,
+                                                ),
+                                              ),
+                                            ),
+                                            body: ChatPage(
+                                                type: ChatPageType.mobileMain),
+                                          );
+                                        },
+                                      ),
+                                    );
                                   },
                                   icon: unreadTopRightBuilder(
                                       client.unreadChatMessageCount)))
