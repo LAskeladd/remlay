@@ -228,58 +228,59 @@ class _PeerTabPageState extends State<PeerTabPage>
           return ReorderableDragStartListener(
               key: ValueKey(t),
               index: counter,
-              child: Obx(() => Tooltip(
-                    preferBelow: false,
-                    message: model.tabTooltip(t),
-                    onTriggered: isMobile ? mobileShowTabVisibilityMenu : null,
-                    child: PressScale(
-                      enabled: onTap != null,
-                      pressedScaleX: 1.03,
-                      pressedScaleY: 0.92,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        splashColor: Colors.transparent,
-                        highlightColor: colors.pill,
-                        child: AnimatedContainer(
-                          duration: duration,
-                          curve: Curves.easeOutCubic,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            color: selected
-                                ? colors.selection
-                                : (hover.value
-                                    ? colors.pill
-                                    : Colors.transparent),
-                          ),
-                          alignment: Alignment.center,
-                          padding: EdgeInsets.symmetric(
-                              horizontal: (isDesktop || isWebDesktop) ? 10 : 10),
-                          margin: const EdgeInsets.symmetric(
-                              horizontal: 2, vertical: 2),
-                          child: (isDesktop || isWebDesktop)
-                              ? Text(
-                                  model.tabTooltip(t),
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: selected
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: fg,
-                                  ),
-                                )
-                              : AnimatedScale(
-                                  scale: selected ? 1.08 : 1.0,
-                                  duration: duration,
-                                  curve: Curves.easeOutCubic,
-                                  child: Icon(model.tabIcon(t),
-                                      size: 18, color: fg),
-                                ),
+              child: Obx(() {
+                final isHovered = hover.value;
+                return Tooltip(
+                  preferBelow: false,
+                  message: model.tabTooltip(t),
+                  onTriggered: isMobile ? mobileShowTabVisibilityMenu : null,
+                  child: PressScale(
+                    enabled: onTap != null,
+                    pressedScaleX: 1.03,
+                    pressedScaleY: 0.92,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      splashColor: Colors.transparent,
+                      highlightColor: colors.pill,
+                      child: AnimatedContainer(
+                        duration: duration,
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          color: selected
+                              ? colors.selection
+                              : (isHovered ? colors.pill : Colors.transparent),
                         ),
-                        onTap: onTap,
-                        onHover: (value) => hover.value = value,
+                        alignment: Alignment.center,
+                        padding: EdgeInsets.symmetric(
+                            horizontal: (isDesktop || isWebDesktop) ? 10 : 10),
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 2, vertical: 2),
+                        child: (isDesktop || isWebDesktop)
+                            ? Text(
+                                model.tabTooltip(t),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: fg,
+                                ),
+                              )
+                            : AnimatedScale(
+                                scale: selected ? 1.08 : 1.0,
+                                duration: duration,
+                                curve: Curves.easeOutCubic,
+                                child: Icon(model.tabIcon(t),
+                                    size: 18, color: fg),
+                              ),
                       ),
+                      onTap: onTap,
+                      onHover: (value) => hover.value = value,
                     ),
-                  )));
+                  ),
+                );
+              }));
         }).toList());
     if (vertical) {
       return WorkspaceSlidingPill(
